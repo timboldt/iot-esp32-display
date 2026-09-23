@@ -13,7 +13,12 @@ class Config {
     std::vector<String> feeds;
 };
 
-void get_time(WiFiClientSecure* client, String* time);
+// Fetches the current local date via NTP. Returns true on success.
+bool get_date(int* year, int* month, int* day);
+
+// Configures the ESP32's local clock via NTP for the given timezone. Call
+// once after WiFi has connected.
+void setup_ntp_time();
 
 size_t fetch_data(WiFiClientSecure* client, const String& symbol,
                   size_t hours, size_t num_vals, float vals[],

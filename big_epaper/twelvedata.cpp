@@ -2,58 +2,31 @@
 
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
+#include <time.h>
 
 #include "arduino_secrets.h"
 
-void get_time(WiFiClientSecure* client, String* time) {
-    *time = "UNKNOWN";
-    if (!client) {
-        return;
+// America/Los_Angeles, including DST rules.
+static const char* TIME_ZONE = "PST8PDT,M3.2.0,M11.1.0";
+
+void setup_ntp_time() {
+    configTzTime(TIME_ZONE, "pool.ntp.org", "time.nist.gov");
+
+    struct tm timeinfo;
+    if (!getLocalTime(&timeinfo, 10000)) {
+        Serial.println("Failed to obtain time from NTP.");
     }
-    HTTPClient http;
-    const String url = "http://worldtimeapi.org/api/timezone/America/Los_Angeles";
+}
 
-    if (http.begin(url)) {
-        int httpCode = http.GET();
-        if (httpCode > 0) {
-            if (httpCode == HTTP_CODE_OK) {
-                DynamicJsonDocument doc(2048);
-                DeserializationError error = deserializeJson(doc, http.getString());
-
-                if (!error) {
-                    String datetime = doc["datetime"].as<String>();
-                    // Parse ISO 8601 datetime and format it
-                    // Format: "December 10, 2025 3:45 PM"
-                    if (datetime.length() >= 19) {
-                        int year = datetime.substring(0, 4).toInt();
-                        int month = datetime.substring(5, 7).toInt();
-                        int day = datetime.substring(8, 10).toInt();
-                        int hour = datetime.substring(11, 13).toInt();
-                        int minute = datetime.substring(14, 16).toInt();
-
-                        const char* months[] = {"", "January", "February", "March", "April", "May", "June",
-                                               "July", "August", "September", "October", "November", "December"};
-
-                        String ampm = "AM";
-                        int display_hour = hour;
-                        if (hour >= 12) {
-                            ampm = "PM";
-                            if (hour > 12) display_hour = hour - 12;
-                        }
-                        if (display_hour == 0) display_hour = 12;
-
-                        *time = String(months[month]) + " " + String(day) + ", " +
-                               String(year) + " " + String(display_hour) + ":" +
-                               (minute < 10 ? "0" : "") + String(minute) + " " + ampm;
-                    }
-                }
-            }
-        } else {
-            Serial.printf("HTTP GET failed, error: %s\r\n",
-                         http.errorToString(httpCode).c_str());
-        }
-        http.end();
+bool get_date(int* year, int* month, int* day) {
+    struct tm timeinfo;
+    if (!getLocalTime(&timeinfo, 1000)) {
+        return false;
     }
+    *year = timeinfo.tm_year + 1900;
+    *month = timeinfo.tm_mon + 1;
+    *day = timeinfo.tm_mday;
+    return true;
 }
 
 size_t fetch_data(WiFiClientSecure* client, const String& symbol,

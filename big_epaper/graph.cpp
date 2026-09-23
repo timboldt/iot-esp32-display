@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <Fonts/FreeSans9pt7b.h>
+#include <Fonts/FreeSansBold24pt7b.h>
 #include <GxEPD2_BW.h>
 
 static void get_min_max(size_t num_values, float values[], float *min_val,
@@ -76,16 +77,41 @@ void draw_graph(Adafruit_GFX *display, const String &label, uint16_t line_color,
                    values);
 }
 
-void show_status(Adafruit_GFX *display, const String &time,
-                 float battery_voltage, int16_t x, int16_t y) {
-    display->setFont(&FreeSans9pt7b);
-    display->setCursor(x, y);
+void draw_counter(Adafruit_GFX *display, int32_t number, const String &caption,
+                  int16_t corner_x, int16_t corner_y, int16_t width,
+                  int16_t height) {
+    String number_str = String(number);
 
-    if (battery_voltage > 3.4f) {
-        display->printf("%.2f V   %s", battery_voltage, time.c_str());
-    } else {
-        display->printf("LOW BATTERY  %.2f V   %s", battery_voltage, time.c_str());
+    // Draw the caption using a small font, centered near the bottom.
+    display->setFont(&FreeSans9pt7b);
+    display->setTextSize(1);
+    display->setTextColor(GxEPD_BLACK);
+    int16_t cfx, cfy;
+    uint16_t cfw, cfh;
+    display->getTextBounds(caption, 0, 0, &cfx, &cfy, &cfw, &cfh);
+    int16_t caption_x = corner_x + (width - cfw) / 2;
+    int16_t caption_y = corner_y + height - 10;
+    display->setCursor(caption_x, caption_y);
+    display->print(caption);
+
+    // Draw the number as large as will fit above the caption, using the
+    // biggest available font, scaled up further if there's room.
+    display->setFont(&FreeSansBold24pt7b);
+    for (uint8_t size = 4; size >= 1; size--) {
+        display->setTextSize(size);
+        int16_t nfx, nfy;
+        uint16_t nfw, nfh;
+        display->getTextBounds(number_str, 0, 0, &nfx, &nfy, &nfw, &nfh);
+        if (nfw <= width - 10 && nfh <= height - cfh - 20) {
+            int16_t number_x = corner_x + (width - nfw) / 2 - nfx;
+            int16_t number_y =
+                corner_y + (height - cfh - nfh) / 2 - nfy;
+            display->setCursor(number_x, number_y);
+            display->print(number_str);
+            break;
+        }
     }
+    display->setTextSize(1);
 }
 
 void show_battery_icon(Adafruit_GFX *display, float battery_voltage) {

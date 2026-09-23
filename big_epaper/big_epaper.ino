@@ -12,8 +12,6 @@
 #include "arduino_secrets.h"
 #include "graph.h"
 
-const size_t MAX_VALS = 300;
-
 const int SLEEP_SECONDS = 6 * 3600;
 
 #define MAX_DISPLAY_BUFFER_SIZE 15000ul  // ~15k is a good compromise
@@ -33,6 +31,22 @@ GxEPD2_BW<GxEPD2_420, MAX_HEIGHT(GxEPD2_420)> display(GxEPD2_420(EPD_CS, EPD_DC,
                                                                  EPD_BUSY));
 
 WiFiMulti wifi;
+
+// Target date for the countdown.
+const int TARGET_YEAR = 2027;
+const int TARGET_MONTH = 3;
+const int TARGET_DAY = 26;
+
+// Days since the civil epoch (1970-01-01) for a given Gregorian date.
+// http://howardhinnant.github.io/date_algorithms.html#days_from_civil
+static long days_from_civil(int y, int m, int d) {
+    y -= m <= 2;
+    long era = (y >= 0 ? y : y - 399) / 400;
+    unsigned yoe = (unsigned)(y - era * 400);
+    unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + (long)doe - 719468;
+}
 
 float battery_voltage() {
     float raw = analogRead(BATT_MONITOR);
@@ -56,6 +70,9 @@ void setup() {
     Serial.println("Initializing display...");
     display.init();
 
+    Serial.println("Syncing time via NTP...");
+    setup_ntp_time();
+
     pinMode(LED_BUILTIN, OUTPUT);
 }
 
@@ -69,49 +86,26 @@ void loop() {
         Serial.println("Failed to create TCP client.");
     }
 
-    Config config;
-    config.days = 90;
-    config.rows = 2;
-    config.cols = 2;
-    config.feeds = {
-        "BTC/USD",
-        "QQQ",
-        "IONQ",
-        "TSLA",
-    };
-
     Serial.println("Writing to display...");
     display.firstPage();
     display.fillScreen(GxEPD_WHITE);
 
-    const int16_t title_bar_height = 15;
-    const int16_t graph_width = display.width() / config.cols;
-    const int16_t graph_height =
-        (display.height() - title_bar_height) / config.rows;
-    for (int16_t x = 0; x < config.cols; x++) {
-        for (int16_t y = 0; y < config.rows; y++) {
-            String feed_name;
-            size_t label_idx = x + y * config.cols;
-            if (label_idx < config.feeds.size()) {
-                feed_name = config.feeds[label_idx];
-            }
-            Serial.printf("Processing graph %s (%d, %d)\r\n", feed_name.c_str(),
-                          x, y);
-            if (feed_name.length() > 0) {
-                String name;
-                float vals[MAX_VALS];
-                size_t val_count = fetch_data(
-                    client, feed_name, config.days * 24, MAX_VALS, vals, &name);
-                draw_graph(&display, name, GxEPD_BLACK, x * graph_width,
-                           y * graph_height + title_bar_height, graph_width,
-                           graph_height, val_count, vals);
-            }
-        }
+    int32_t days_remaining = 0;
+    int year, month, day;
+    if (get_date(&year, &month, &day)) {
+        days_remaining = days_from_civil(TARGET_YEAR, TARGET_MONTH, TARGET_DAY) -
+                         days_from_civil(year, month, day);
     }
+    Serial.printf("Days remaining: %ld\r\n", (long)days_remaining);
 
-    String time;
-    get_time(client, &time);
-    show_status(&display, time, battery_voltage(), 2, 16);
+    const char* target_months[] = {"", "January", "February", "March", "April",
+                                   "May",  "June",  "July",   "August",
+                                   "September", "October", "November", "December"};
+    String caption = "days until " + String(target_months[TARGET_MONTH]) + " " +
+                     String(TARGET_DAY) + ", " + String(TARGET_YEAR);
+    draw_counter(&display, days_remaining, caption, 0, 0, display.width(),
+                display.height());
+
     show_battery_icon(&display, battery_voltage());
 
     if (display.nextPage()) {

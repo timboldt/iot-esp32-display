@@ -98,12 +98,7 @@ void loop() {
     }
     Serial.printf("Days remaining: %ld\r\n", (long)days_remaining);
 
-    const char* target_months[] = {"", "January", "February", "March", "April",
-                                   "May",  "June",  "July",   "August",
-                                   "September", "October", "November", "December"};
-    String caption = "days until " + String(target_months[TARGET_MONTH]) + " " +
-                     String(TARGET_DAY) + ", " + String(TARGET_YEAR);
-    draw_counter(&display, days_remaining, caption, 0, 0, display.width(),
+    draw_counter(&display, days_remaining, 0, 0, display.width(),
                 display.height());
 
     show_battery_icon(&display, battery_voltage());

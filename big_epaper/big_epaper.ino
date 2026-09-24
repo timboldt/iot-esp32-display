@@ -5,6 +5,7 @@
 #include <WiFiClientSecure.h>
 #include <WiFiMulti.h>
 #include <stdint.h>
+#include <time.h>
 
 #include <algorithm>
 
@@ -12,7 +13,40 @@
 #include "arduino_secrets.h"
 #include "graph.h"
 
-const int SLEEP_SECONDS = 6 * 3600;
+// Local hour (0-23) at which the display should refresh once per day.
+const int REFRESH_HOUR = 3;
+// If we wake up within this many seconds of today's REFRESH_HOUR, treat
+// today's refresh as already handled and schedule for tomorrow instead.
+// Guards against clock/timer jitter causing a second wake shortly after
+// the first (e.g. waking at 2:59:50 and then again at 3:00:00).
+const long REFRESH_JITTER_GUARD_SECONDS = 30 * 60;
+// If the update fails (e.g. couldn't get the time/date), retry sooner
+// instead of waiting a full day.
+const long RETRY_SECONDS = 3600;
+
+// Seconds to sleep until the next REFRESH_HOUR:00:00 local time.
+// Falls back to a plain 24h interval if the local clock isn't available.
+static long seconds_until_next_refresh() {
+    struct tm now_tm;
+    if (!getLocalTime(&now_tm, 1000)) {
+        return 24 * 3600;
+    }
+
+    time_t now = mktime(&now_tm);
+
+    struct tm target_tm = now_tm;
+    target_tm.tm_hour = REFRESH_HOUR;
+    target_tm.tm_min = 0;
+    target_tm.tm_sec = 0;
+    time_t target = mktime(&target_tm);
+
+    if (target - now < REFRESH_JITTER_GUARD_SECONDS) {
+        target_tm.tm_mday += 1;
+        target = mktime(&target_tm);
+    }
+
+    return (long)(target - now);
+}
 
 #define MAX_DISPLAY_BUFFER_SIZE 15000ul  // ~15k is a good compromise
 #define MAX_HEIGHT(EPD)                                        \
@@ -92,7 +126,8 @@ void loop() {
 
     int32_t days_remaining = 0;
     int year, month, day;
-    if (get_date(&year, &month, &day)) {
+    bool update_ok = get_date(&year, &month, &day);
+    if (update_ok) {
         days_remaining = days_from_civil(TARGET_YEAR, TARGET_MONTH, TARGET_DAY) -
                          days_from_civil(year, month, day);
     }
@@ -117,7 +152,10 @@ void loop() {
     //
     pinMode(NEOPIXEL_I2C_POWER, OUTPUT);
     digitalWrite(NEOPIXEL_I2C_POWER, LOW);
-    esp_sleep_enable_timer_wakeup(SLEEP_SECONDS * 1000000ULL);
+    long sleep_seconds =
+        update_ok ? seconds_until_next_refresh() : RETRY_SECONDS;
+    Serial.printf("Sleeping for %ld seconds.\r\n", sleep_seconds);
+    esp_sleep_enable_timer_wakeup((uint64_t)sleep_seconds * 1000000ULL);
     esp_deep_sleep_start();
 
     // we never reach here

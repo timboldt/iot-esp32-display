@@ -18,9 +18,6 @@ Wire                 2.0.0   ~/.arduino15/packages/esp32/hardware/esp32/2.0.7/li
 SPI                  2.0.0   ~/.arduino15/packages/esp32/hardware/esp32/2.0.7/libraries/SPI             
 GxEPD2               1.5.0   ~/Arduino/libraries/GxEPD2                                                 
 WiFi                 2.0.0   ~/.arduino15/packages/esp32/hardware/esp32/2.0.7/libraries/WiFi            
-WiFiClientSecure     2.0.0   ~/.arduino15/packages/esp32/hardware/esp32/2.0.7/libraries/WiFiClientSecure
-ArduinoJson          6.20.1  ~/Arduino/libraries/ArduinoJson                                            
-HTTPClient           2.0.0   ~/.arduino15/packages/esp32/hardware/esp32/2.0.7/libraries/HTTPClient      
 
 Used platform Version Path                                                    
 esp32:esp32   2.0.7   ~/.arduino15/packages/esp32/hardware/esp32/2.0.7

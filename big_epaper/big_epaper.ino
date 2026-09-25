@@ -2,16 +2,13 @@
 #include <Arduino.h>
 #include <GxEPD2_BW.h>
 #include <WiFi.h>
-#include <WiFiClientSecure.h>
 #include <WiFiMulti.h>
 #include <stdint.h>
 #include <time.h>
 
-#include <algorithm>
-
-#include "twelvedata.h"
 #include "arduino_secrets.h"
 #include "graph.h"
+#include "ntp_time.h"
 
 // Local hour (0-23) at which the display should refresh once per day.
 const int REFRESH_HOUR = 3;
@@ -112,13 +109,6 @@ void setup() {
 
 void loop() {
     digitalWrite(LED_BUILTIN, HIGH);
-
-    WiFiClientSecure* client = new WiFiClientSecure;
-    if (client) {
-        client->setInsecure();  // skip verification
-    } else {
-        Serial.println("Failed to create TCP client.");
-    }
 
     Serial.println("Writing to display...");
     display.firstPage();
